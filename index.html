@@ -65,6 +65,20 @@ input[type=range]{width:100%;height:36px;accent-color:var(--ouro);margin:0}
 #aviso{position:absolute;left:16px;right:16px;top:50%;background:var(--claro);color:var(--tinta);border-radius:14px;padding:18px;box-shadow:0 8px 40px #000}
 #aviso p{margin:0 0 12px}
 
+/* som */
+#tSom header{background:var(--oliva);color:#fff;padding:calc(18px + var(--sup)) 20px 16px}
+#tSom main{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:16px 16px calc(16px + var(--inf));max-width:760px;width:100%;margin:0 auto}
+#tSom main>p{margin:0}
+#fala{background:var(--claro);border:1px solid #cfc6b1;border-radius:12px;padding:14px;font-weight:600}
+#sons{display:grid;gap:8px}
+.som{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;background:var(--claro);border:2px solid transparent;border-radius:12px;padding:10px 12px}
+.som.usa{border-color:var(--oliva)}
+.som small{display:block;font-size:13px;color:#5b6048}
+.som button{min-height:44px;padding:8px 12px;font-size:14px}
+.som button:disabled{opacity:.4}
+select{width:100%;min-height:48px;border:1px solid #cfc6b1;border-radius:12px;background:var(--claro);color:var(--tinta);font:500 16px Montserrat,system-ui,sans-serif;padding:0 10px}
+#tSom .par{margin-top:auto}
+
 /* resultado */
 #tFim{background:var(--oliva);color:#fff;padding:calc(14px + var(--sup)) 16px calc(16px + var(--inf));gap:12px}
 #ver{flex:1;min-height:0;width:100%;background:#000;border-radius:12px}
@@ -83,6 +97,7 @@ input[type=range]{width:100%;height:36px;accent-color:var(--ouro);margin:0}
   <main>
     <textarea id="texto" aria-label="Texto para ler" spellcheck="true" lang="pt-BR"></textarea>
     <div class="linha"><span id="info"></span><button id="bOriginal">Voltar à mensagem de Natal</button></div>
+    <div class="linha"><span id="qualSom"></span><button id="bSom">Testar o som</button></div>
     <div class="par"><button id="bEnsaio">Ensaiar</button><button class="forte" id="bCamera">Abrir a câmera</button></div>
   </main>
 </section>
@@ -105,6 +120,18 @@ input[type=range]{width:100%;height:36px;accent-color:var(--ouro);margin:0}
     </div>
   </div>
   <div id="aviso" hidden><p></p><button class="forte" id="bAviso">Voltar ao texto</button></div>
+</section>
+
+<section class="tela" id="tSom" hidden>
+  <header><h1>Teste de som</h1><p>O app grava 5 segundos de cada jeito. Ouça e escolha o melhor.</p></header>
+  <main>
+    <p id="passo" role="status">Fique na mesma distância em que vai gravar. Toque em Começar e leia esta frase até o fim do teste:</p>
+    <div id="fala">Neste Natal, as casas estão cheias de luz. Luz na árvore, na janela, na rua. Mas o Natal começa no escuro.</div>
+    <div id="sons"></div>
+    <label id="lMic" hidden>Microfone<select id="mic"></select></label>
+    <audio id="ouve" hidden></audio>
+    <div class="par"><button id="bSomVolta">Voltar</button><button class="forte" id="bSomTesta">Começar</button></div>
+  </main>
 </section>
 
 <section class="tela" id="tFim" hidden>
@@ -177,7 +204,7 @@ um feliz Natal para você e para a sua casa.</script>
 {
 const $=i=>document.getElementById(i), CHAVE='teleprompter.v1';
 const ORIGINAL=$('original').textContent.trim();
-let cfg={texto:ORIGINAL,vel:125,tam:32};
+let cfg={texto:ORIGINAL,vel:125,tam:32,som:'natural',mic:''};
 try{cfg={...cfg,...JSON.parse(localStorage.getItem(CHAVE)||'{}')}}catch{}
 const guarda=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(cfg))}catch{}};
 const palavras=()=>(cfg.texto.match(/\S+/g)||[]).length;
@@ -188,7 +215,7 @@ let gravador=null,pedacos=[],inicio=0,arquivo=null,url=null,salvo=true; // grava
 let y=0,rodando=false,fim=0,topo=0,ultimo=0;    // rolagem
 let vigia=null,contagem=0;
 
-function tela(id){for(const t of ['tTexto','tCam','tFim'])$(t).hidden=t!==id}
+function tela(id){for(const t of ['tTexto','tCam','tSom','tFim'])$(t).hidden=t!==id}
 function info(){const s=palavras()/cfg.vel*60;$('info').textContent=palavras()+' palavras, cerca de '+mmss(s)}
 
 /* ---- texto ---- */
@@ -253,6 +280,66 @@ for(const [id,o,un] of [['vel','oVel',' ppm'],['tam','oTam','']]){
     if(id==='tam'){mede();y=f*fim;pinta()}};
 }
 
+/* ---- som ---- o ganho automático levanta o chiado do ambiente: só entra no modo "chamada" */
+const SONS={
+  natural:['Natural','Som direto do microfone',{echoCancellation:false,noiseSuppression:false,autoGainControl:false}],
+  limpo:['Com limpeza','O celular tira parte do ruído',{echoCancellation:false,noiseSuppression:true,autoGainControl:false}],
+  chamada:['Como em chamada','Limpeza forte; a voz pode ficar abafada',{echoCancellation:true,noiseSuppression:true,autoGainControl:true}]};
+if(!SONS[cfg.som])cfg.som='natural';
+const audio=m=>({...SONS[m][2],...(cfg.mic&&{deviceId:{ideal:cfg.mic}})});
+let amostras={},teste=0;
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+function mostraSons(){
+  $('qualSom').textContent='Som: '+SONS[cfg.som][0];
+  $('sons').textContent='';
+  for(const [m,[nome,desc]] of Object.entries(SONS)){
+    const d=document.createElement('div'),t=document.createElement('div'),s=document.createElement('small');
+    d.className='som'+(m===cfg.som?' usa':'');t.textContent=nome;s.textContent=desc;t.append(s);
+    const o=document.createElement('button'),u=document.createElement('button');
+    o.textContent='Ouvir';o.disabled=!amostras[m];o.onclick=()=>{$('ouve').src=amostras[m];$('ouve').play().catch(()=>{})};
+    u.textContent=m===cfg.som?'Em uso':'Usar';if(m===cfg.som)u.className='forte';
+    u.onclick=()=>{cfg.som=m;guarda();mostraSons()};
+    d.append(t,o,u);$('sons').append(d);
+  }
+}
+async function listaMics(){
+  try{
+    const l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.label&&d.deviceId!=='default'&&d.deviceId!=='communications');
+    $('lMic').hidden=l.length<2;$('mic').textContent='';
+    $('mic').append(new Option('Automático',''));for(const d of l)$('mic').append(new Option(d.label,d.deviceId));
+    $('mic').value=l.some(d=>d.deviceId===cfg.mic)?cfg.mic:'';
+  }catch{$('lMic').hidden=true}
+}
+$('mic').onchange=()=>{cfg.mic=$('mic').value;guarda()};
+async function amostra(m){
+  const f=await navigator.mediaDevices.getUserMedia({audio:audio(m)});
+  try{
+    const tipo=['audio/mp4','audio/webm;codecs=opus'].find(t=>MediaRecorder.isTypeSupported(t));
+    const g=new MediaRecorder(f,{...(tipo&&{mimeType:tipo}),audioBitsPerSecond:192e3}),p=[];
+    g.ondataavailable=e=>{if(e.data.size)p.push(e.data)};
+    const acabou=new Promise(r=>{g.onstop=r});
+    g.start();await espera(5000);g.stop();await acabou;
+    if(amostras[m])URL.revokeObjectURL(amostras[m]);
+    amostras[m]=URL.createObjectURL(new Blob(p,{type:g.mimeType}));
+  }finally{for(const t of f.getTracks())t.stop()}
+}
+$('bSomTesta').onclick=async()=>{
+  const eu=++teste;$('ouve').pause();$('bSomTesta').disabled=true;
+  try{
+    let n=0;
+    for(const m of Object.keys(SONS)){
+      $('passo').textContent='● Gravando '+(++n)+' de 3 ('+SONS[m][0]+'). Continue lendo:';
+      await amostra(m);if(eu!==teste)return;await espera(300);
+    }
+    $('passo').textContent='Pronto. Aumente o volume, ouça os três e toque em Usar no melhor.';
+    await listaMics();
+  }catch(e){if(eu===teste)$('passo').textContent=ERROS[e.name]||'Não consegui gravar o som ('+e.name+').'}
+  finally{if(eu===teste){$('bSomTesta').disabled=false;$('bSomTesta').textContent='Testar de novo';mostraSons()}}
+};
+$('bSom').onclick=()=>{mostraSons();$('bSomTesta').disabled=false;tela('tSom');listaMics()};
+$('bSomVolta').onclick=()=>{teste++;$('ouve').pause();mostraSons();tela('tTexto')};
+mostraSons();
+
 /* ---- câmera ---- */
 const ERROS={NotAllowedError:'O celular não liberou a câmera e o microfone. Abra os ajustes do navegador, permita câmera e microfone para esta página e tente de novo.',
   NotFoundError:'Não encontrei câmera ou microfone neste aparelho.',
@@ -266,7 +353,7 @@ async function liga(){
   try{
     const f=await navigator.mediaDevices.getUserMedia({
       video:{facingMode:frente?'user':'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},
-      audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
+      audio:audio(cfg.som)});
     if($('tCam').hidden){for(const t of f.getTracks())t.stop();return false}
     fluxo=f;$('video').srcObject=f;$('video').classList.toggle('espelho',frente);
     $('video').play().catch(()=>{});
