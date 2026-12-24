@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teleprompter Kairós</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2f3620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teleprompter">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&display=swap">
+<style>
+:root{--oliva:#2f3620;--oliva2:#434c2e;--bege:#efe9dc;--claro:#fbf8f1;--tinta:#23281a;--ouro:#ecd9a0;--rec:#d8342b;
+--sup:env(safe-area-inset-top,0px);--inf:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bege);color:var(--tinta);font:500 16px/1.5 Montserrat,system-ui,sans-serif;overflow:hidden}
+button{font:600 16px/1.2 Montserrat,system-ui,sans-serif;min-height:48px;border:0;border-radius:12px;padding:12px 18px;background:#ddd5c3;color:var(--tinta);cursor:pointer;touch-action:manipulation}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #b99a45;outline-offset:2px}
+button.forte{background:var(--oliva);color:#fff}
+[hidden]{display:none!important}
+.tela{position:fixed;inset:0;display:flex;flex-direction:column}
+
+/* texto */
+#tTexto header{background:var(--oliva);color:#fff;padding:calc(18px + var(--sup)) 20px 16px}
+h1{font-size:22px;line-height:1.15;margin:0;font-weight:700}
+header p{margin:4px 0 0;font-size:14px;color:#dfe0cf}
+#tTexto main{flex:1;display:flex;flex-direction:column;gap:10px;padding:14px 16px calc(14px + var(--inf));max-width:760px;width:100%;margin:0 auto}
+textarea{flex:1;width:100%;resize:none;border:1px solid #cfc6b1;border-radius:12px;background:var(--claro);color:var(--tinta);padding:14px;font:500 17px/1.5 Montserrat,system-ui,sans-serif}
+.linha{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+.linha button{min-height:44px;padding:8px 12px;font-size:14px}
+.par{display:grid;grid-template-columns:1fr 2fr;gap:10px}
+
+/* câmera */
+#tCam{background:#000;color:#fff}
+#video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#video.espelho{transform:scaleX(-1)}
+#janela{position:absolute;top:0;left:0;right:0;height:calc(46% + var(--sup));padding-top:var(--sup);background:rgba(18,21,11,.66);overflow:hidden;touch-action:none;cursor:grab}
+#rolo{position:absolute;left:0;right:0;top:0;padding:0 7%;will-change:transform;text-align:center;font-weight:600;line-height:1.36;user-select:none;-webkit-user-select:none}
+#rolo p{margin:0 0 .75em;white-space:pre-line;overflow-wrap:break-word}
+#rolo b{color:var(--ouro);font-weight:700}
+#guia{position:absolute;left:0;right:0;pointer-events:none}
+#guia::before,#guia::after{content:"";position:absolute;top:-8px;border:8px solid transparent}
+#guia::before{left:0;border-left-color:var(--ouro)}
+#guia::after{right:0;border-right-color:var(--ouro)}
+#barra{position:absolute;left:0;right:0;top:calc(46% + var(--sup));height:4px;background:rgba(255,255,255,.25)}
+#barra i{display:block;height:100%;width:0;background:var(--ouro)}
+#tempo{position:absolute;left:50%;transform:translateX(-50%);top:calc(46% + var(--sup) + 14px);background:rgba(0,0,0,.6);border-radius:99px;padding:5px 14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#tempo.gravando{background:var(--rec)}
+#conta{position:absolute;inset:50% 0 27%;display:grid;place-items:center;font-size:88px;line-height:1;font-weight:700;text-shadow:0 2px 18px #000}
+#ctrl{position:absolute;left:0;right:0;bottom:0;padding:14px 16px calc(16px + var(--inf));background:linear-gradient(transparent,rgba(0,0,0,.8) 28%)}
+#ctrl label{display:grid;grid-template-columns:92px 1fr 74px;align-items:center;gap:10px;font-size:14px;min-height:40px}
+#ctrl output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:36px;accent-color:var(--ouro);margin:0}
+.botoes{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:8px}
+.botoes button{background:rgba(255,255,255,.18);color:#fff;font-size:14px;padding:10px}
+#bGravar{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:transparent;padding:6px}
+#bGravar i{display:block;width:100%;height:100%;border-radius:50%;background:var(--rec);transition:.15s}
+.rec #bGravar i{border-radius:8px;transform:scale(.55)}
+.rec #ajustes{display:none}
+#aviso{position:absolute;left:16px;right:16px;top:50%;background:var(--claro);color:var(--tinta);border-radius:14px;padding:18px;box-shadow:0 8px 40px #000}
+#aviso p{margin:0 0 12px}
+
+/* resultado */
+#tFim{background:var(--oliva);color:#fff;padding:calc(14px + var(--sup)) 16px calc(16px + var(--inf));gap:12px}
+#ver{flex:1;min-height:0;width:100%;background:#000;border-radius:12px}
+#tFim p{margin:0;font-size:14px;color:#e6e6d8;text-align:center}
+#bSalvar{background:var(--ouro);color:var(--tinta);min-height:56px;font-size:18px}
+#tFim .par{grid-template-columns:1fr 1fr}
+#tFim .par button{background:var(--oliva2);color:#fff}
+@media(max-height:520px){#ajustes label{min-height:30px}#ctrl{padding-block:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<section class="tela" id="tTexto">
+  <header><h1>Teleprompter Kairós</h1><p>O texto rola na tela e a câmera grava só você.</p></header>
+  <main>
+    <textarea id="texto" aria-label="Texto para ler" spellcheck="true" lang="pt-BR"></textarea>
+    <div class="linha"><span id="info"></span><button id="bOriginal">Voltar à mensagem de Natal</button></div>
+    <div class="par"><button id="bEnsaio">Ensaiar</button><button class="forte" id="bCamera">Abrir a câmera</button></div>
+  </main>
+</section>
+
+<section class="tela" id="tCam" hidden>
+  <video id="video" playsinline muted autoplay></video>
+  <div id="janela"><div id="rolo"></div><div id="guia"></div></div>
+  <div id="barra"><i></i></div>
+  <div id="tempo" role="timer">0:00</div>
+  <div id="conta" hidden></div>
+  <div id="ctrl">
+    <div id="ajustes">
+      <label>Velocidade<input type="range" id="vel" min="70" max="190" step="5"><output id="oVel"></output></label>
+      <label>Letra<input type="range" id="tam" min="20" max="54" step="2"><output id="oTam"></output></label>
+    </div>
+    <div class="botoes">
+      <button id="bEsq">Editar texto</button>
+      <button id="bGravar" aria-label="Gravar"><i></i></button>
+      <button id="bDir">Virar câmera</button>
+    </div>
+  </div>
+  <div id="aviso" hidden><p></p><button class="forte" id="bAviso">Voltar ao texto</button></div>
+</section>
+
+<section class="tela" id="tFim" hidden>
+  <video id="ver" playsinline controls></video>
+  <p id="dica"></p>
+  <button id="bSalvar">Salvar vídeo</button>
+  <div class="par"><button id="bDeNovo">Gravar de novo</button><button id="bTexto">Voltar ao texto</button></div>
+</section>
+
+<script type="text/plain" id="original">Neste Natal, as casas estão cheias de luz.
+Luz na árvore, na janela, na rua.
+
+Mas o Natal começa no escuro.
+
+Setecentos anos antes de Jesus nascer, Deus prometeu, pelo profeta Isaías:
+
+“O povo que andava em trevas viu grande luz.”
+
+Nós conhecemos essas trevas.
+Elas estão nas notícias, e estão também dentro de nós:
+na culpa que a gente esconde,
+no pecado que a gente promete largar e não larga,
+no medo da morte.
+
+E essa luz, nós não conseguimos acender.
+Ela precisou vir de fora. Ela veio de Deus.
+Isaías conta como ela chegou:
+
+“Porque um menino nos nasceu, um filho se nos deu.”
+
+Esse é o verdadeiro sentido do Natal.
+
+Aquele menino já existia antes de nascer.
+Ele estava com o Pai antes que houvesse mundo.
+Aquele que fez as estrelas coube no colo de uma moça pobre.
+Sem deixar de ser Deus, Ele se fez homem.
+
+E por que Ele veio?
+
+O anjo respondeu aos pastores, naquela noite:
+“Hoje vos nasceu, na cidade de Davi, o Salvador, que é Cristo, o Senhor.”
+
+O Salvador. Porque o nosso maior problema é o pecado,
+e dele ninguém consegue salvar a si mesmo.
+
+Por isso, o Filho de Deus recebeu um corpo como o nosso,
+para entregá-lo na cruz, no lugar de pecadores.
+
+E, quando Ele estava na cruz, em pleno meio-dia, a terra ficou escura.
+A Luz do mundo entrou nas nossas trevas,
+para nos levar para a luz de Deus.
+
+Ao terceiro dia, Ele ressuscitou.
+E essa luz nunca mais vai se apagar.
+
+“Um filho se nos deu.”
+O Natal é um presente.
+Ninguém compra, ninguém merece. A gente recebe, pela fé.
+
+Daqui a alguns dias, as luzes da rua vão ser desligadas.
+Cristo vai continuar brilhando.
+
+Então, neste Natal, olhe para Ele.
+Se você está no escuro, foi para gente assim que Ele veio.
+Creia n’Ele.
+
+Em nome da família Kairós Industrial,
+um feliz Natal para você e para a sua casa.</script>
+<script>
+{
+const $=i=>document.getElementById(i), CHAVE='teleprompter.v1';
+const ORIGINAL=$('original').textContent.trim();
+let cfg={texto:ORIGINAL,vel:125,tam:32};
+try{cfg={...cfg,...JSON.parse(localStorage.getItem(CHAVE)||'{}')}}catch{}
+const guarda=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(cfg))}catch{}};
+const palavras=()=>(cfg.texto.match(/\S+/g)||[]).length;
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+let fluxo=null,frente=true,ensaio=false;       // câmera
+let gravador=null,pedacos=[],inicio=0,arquivo=null,url=null,salvo=true; // gravação
+let y=0,rodando=false,fim=0,topo=0,ultimo=0;    // rolagem
+let vigia=null,contagem=0;
+
+function tela(id){for(const t of ['tTexto','tCam','tFim'])$(t).hidden=t!==id}
+function info(){const s=palavras()/cfg.vel*60;$('info').textContent=palavras()+' palavras, cerca de '+mmss(s)}
+
+/* ---- texto ---- */
+$('texto').value=cfg.texto;info();
+$('texto').oninput=e=>{cfg.texto=e.target.value;guarda();info()};
+$('bOriginal').onclick=()=>{
+  if(cfg.texto.trim()&&cfg.texto.trim()!==ORIGINAL&&!confirm('Trocar o texto atual pela mensagem de Natal?'))return;
+  cfg.texto=$('texto').value=ORIGINAL;guarda();info()};
+
+function monta(){
+  const r=$('rolo');r.textContent='';
+  for(const bloco of cfg.texto.trim().split(/\n\s*\n/)){
+    const p=document.createElement('p');
+    for(const parte of bloco.split(/(“[^”]*”)/)){
+      if(!parte)continue;
+      if(parte[0]==='“'){const b=document.createElement('b');b.textContent=parte;p.append(b)}
+      else p.append(parte);
+    }
+    r.append(p);
+  }
+  mede();
+}
+function mede(){
+  $('rolo').style.fontSize=cfg.tam+'px';
+  const j=$('janela'),sup=parseFloat(getComputedStyle(j).paddingTop)||0;
+  topo=sup+(j.clientHeight-sup)*.34;
+  $('guia').style.top=topo+'px';
+  fim=$('rolo').offsetHeight;
+  y=Math.min(y,fim);pinta();
+}
+function pinta(){
+  $('rolo').style.transform='translate3d(0,'+(topo-cfg.tam*.68-y)+'px,0)';
+  document.querySelector('#barra i').style.width=(fim?y/fim*100:0)+'%';
+}
+function quadro(t){
+  const dt=Math.min(.1,(t-ultimo)/1000);ultimo=t;
+  if($('tCam').hidden)return;
+  if(rodando&&!arrasto){y=Math.min(fim,y+fim/(Math.max(1,palavras())/cfg.vel*60)*dt);pinta()}
+  relogio();requestAnimationFrame(quadro);
+}
+function relogio(){
+  const g=gravador&&gravador.state==='recording';
+  $('tempo').classList.toggle('gravando',!!g);
+  $('tempo').textContent=g?'● '+mmss((performance.now()-inicio)/1000)+(rodando||y>=fim?'':'  texto parado')
+    :ensaio?(rodando?'Ensaio':'Ensaio parado'):'Pronto para gravar';
+}
+
+/* arrastar o texto; toque curto para e continua */
+let arrasto=null;
+$('janela').onpointerdown=e=>{arrasto={y0:e.clientY,yy:y,mexeu:false};$('janela').setPointerCapture(e.pointerId)};
+$('janela').onpointermove=e=>{if(!arrasto)return;const d=e.clientY-arrasto.y0;
+  if(Math.abs(d)>8)arrasto.mexeu=true;
+  if(arrasto.mexeu){y=Math.max(0,Math.min(fim,arrasto.yy-d));pinta()}};
+$('janela').onpointerup=()=>{const a=arrasto;arrasto=null;
+  if(a&&!a.mexeu&&(ensaio||(gravador&&gravador.state==='recording')))rodando=!rodando};
+$('janela').onpointercancel=()=>arrasto=null;
+
+for(const [id,o,un] of [['vel','oVel',' ppm'],['tam','oTam','']]){
+  $(id).value=cfg[id];
+  const m=()=>$(o).textContent=cfg[id]+un;m();
+  $(id).oninput=()=>{const f=fim?y/fim:0;cfg[id]=+$(id).value;m();guarda();info();
+    if(id==='tam'){mede();y=f*fim;pinta()}};
+}
+
+/* ---- câmera ---- */
+const ERROS={NotAllowedError:'O celular não liberou a câmera e o microfone. Abra os ajustes do navegador, permita câmera e microfone para esta página e tente de novo.',
+  NotFoundError:'Não encontrei câmera ou microfone neste aparelho.',
+  NotReadableError:'A câmera está sendo usada por outro aplicativo. Feche o outro aplicativo e tente de novo.'};
+function avisa(t){$('aviso').querySelector('p').textContent=t;$('aviso').hidden=false}
+function desliga(){if(fluxo)for(const t of fluxo.getTracks()){t.onended=null;t.stop()}fluxo=null;$('video').srcObject=null}
+async function liga(){
+  desliga();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
+    avisa('Este navegador não grava vídeo. Abra esta página no Safari (iPhone) ou no Chrome (Android).');return false}
+  try{
+    const f=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode:frente?'user':'environment',width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},
+      audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}});
+    if($('tCam').hidden){for(const t of f.getTracks())t.stop();return false}
+    fluxo=f;$('video').srcObject=f;$('video').classList.toggle('espelho',frente);
+    $('video').play().catch(()=>{});
+    for(const t of f.getTracks())t.onended=()=>{if(gravador&&gravador.state==='recording')para();else avisa('A câmera foi interrompida. Volte ao texto e abra de novo.')};
+    return true;
+  }catch(e){avisa(ERROS[e.name]||'Não consegui abrir a câmera ('+e.name+').');return false}
+}
+async function acordado(){try{vigia=await navigator.wakeLock.request('screen')}catch{vigia=null}}
+
+async function abre(soEnsaio){
+  if(!cfg.texto.trim()){$('texto').focus();return}
+  document.activeElement&&document.activeElement.blur();
+  ensaio=soEnsaio;y=0;rodando=soEnsaio;$('aviso').hidden=true;$('conta').hidden=true;
+  tela('tCam');$('tCam').classList.remove('rec');
+  $('bGravar').style.visibility=ensaio?'hidden':'';
+  $('bEsq').textContent='Editar texto';$('bDir').textContent=ensaio?'Do começo':'Virar câmera';
+  monta();ultimo=performance.now();requestAnimationFrame(quadro);acordado();
+  if(!ensaio)await liga();
+}
+function fecha(){clearInterval(contagem);contagem=0;rodando=false;desliga();if(vigia){vigia.release().catch(()=>{});vigia=null}}
+$('bEnsaio').onclick=()=>abre(true);
+$('bCamera').onclick=()=>abre(false);
+$('bAviso').onclick=()=>{fecha();tela('tTexto')};
+$('bEsq').onclick=()=>{
+  if(gravador&&gravador.state==='recording'){rodando=!rodando;$('bEsq').textContent=rodando?'Parar texto':'Seguir texto';return}
+  fecha();tela('tTexto')};
+$('bDir').onclick=async()=>{
+  if(ensaio||(gravador&&gravador.state==='recording')){y=0;pinta();if(ensaio)rodando=true;return}
+  if(contagem)return;
+  frente=!frente;await liga()};
+
+/* ---- gravação ---- */
+const TIPOS=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'];
+$('bGravar').onclick=()=>{
+  if(gravador&&gravador.state==='recording')return para();
+  if(contagem){clearInterval(contagem);contagem=0;$('conta').hidden=true;return}
+  if(!fluxo)return;
+  let n=3;y=0;pinta();$('conta').textContent=n;$('conta').hidden=false;
+  contagem=setInterval(()=>{if(--n)return $('conta').textContent=n;
+    clearInterval(contagem);contagem=0;$('conta').hidden=true;grava()},1000);
+};
+function grava(){
+  if(!fluxo)return;
+  const tipo=TIPOS.find(t=>MediaRecorder.isTypeSupported(t));
+  try{gravador=new MediaRecorder(fluxo,{...(tipo&&{mimeType:tipo}),videoBitsPerSecond:9e6,audioBitsPerSecond:192e3})}
+  catch{gravador=new MediaRecorder(fluxo)}
+  pedacos=[];
+  gravador.ondataavailable=e=>{if(e.data&&e.data.size)pedacos.push(e.data)};
+  gravador.onstop=pronto;
+  gravador.onerror=()=>para();
+  gravador.start(1000);inicio=performance.now();rodando=true;
+  $('tCam').classList.add('rec');$('bGravar').setAttribute('aria-label','Parar de gravar');
+  $('bEsq').textContent='Parar texto';$('bDir').textContent='Texto do começo';
+}
+function para(){rodando=false;if(gravador&&gravador.state!=='inactive')gravador.stop()}
+function pronto(){
+  const tipo=(gravador.mimeType||(pedacos[0]&&pedacos[0].type)||'video/mp4').split(';')[0];
+  const d=new Date(),z=n=>String(n).padStart(2,'0');
+  arquivo=new File(pedacos,'teleprompter-'+d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'-'+z(d.getHours())+'h'+z(d.getMinutes())+'m'+z(d.getSeconds())+(tipo.includes('webm')?'.webm':'.mp4'),{type:tipo});
+  gravador=null;pedacos=[];$('tCam').classList.remove('rec');$('bGravar').setAttribute('aria-label','Gravar');fecha();
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(arquivo);$('ver').src=url;salvo=false;
+  $('dica').textContent=compartilha()?'Toque em Salvar vídeo e escolha “Salvar Vídeo” ou “Fotos”.':'O vídeo vai para a pasta Downloads do aparelho.';
+  tela('tFim');
+}
+const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function compartilha(){try{return iOS&&navigator.canShare&&navigator.canShare({files:[arquivo]})}catch{return false}}
+function baixa(){const a=document.createElement('a');a.href=url;a.download=arquivo.name;document.body.append(a);a.click();a.remove();salvo=true}
+$('bSalvar').onclick=async()=>{
+  if(!compartilha())return baixa();
+  try{await navigator.share({files:[arquivo]});salvo=true}
+  catch(e){if(e.name!=='AbortError')baixa()}
+};
+const podeSair=()=>salvo||confirm('Este vídeo ainda não foi salvo. Descartar?');
+function solta(){$('ver').pause();$('ver').removeAttribute('src');$('ver').load();if(url)URL.revokeObjectURL(url);url=arquivo=null;salvo=true}
+$('bDeNovo').onclick=()=>{if(podeSair()){solta();abre(false)}};
+$('bTexto').onclick=()=>{if(podeSair()){solta();tela('tTexto')}};
+
+addEventListener('beforeunload',e=>{if(!salvo||gravador){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){if(gravador&&gravador.state==='recording')para()}
+  else if(!$('tCam').hidden){ultimo=performance.now();acordado()}});
+addEventListener('resize',()=>{if(!$('tCam').hidden)mede()});
+if(document.fonts)document.fonts.ready.then(()=>{if(!$('tCam').hidden)mede()});
+}
+</script>
+</body>
+</html>
